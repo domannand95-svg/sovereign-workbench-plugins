@@ -41,6 +41,10 @@ Every successful response is `sovereign.plugin.result.v1`, has `status` set to
 The CLI rejects symbolic links, unsupported suffixes, oversized inputs, unknown
 plugins, duplicate plugin identities, and result-binding violations.
 
+The input is read once: the hash covers exactly the bytes every plugin analyses,
+and the size limit applies to the bytes read. A request built from a path alone is
+re-read and checked against its hash before analysis; a mismatch is refused.
+
 Machine-readable manifest and result contracts are published under `schemas/`
 for BKI and Sovereign consumers. Schema compatibility never grants authority.
 

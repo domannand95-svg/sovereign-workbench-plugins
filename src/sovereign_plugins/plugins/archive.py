@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import io
 import zipfile
 
 from ..contracts import PluginManifest, PluginRequest, PluginResult
@@ -10,8 +11,9 @@ class ArchiveInspector:
 
     def run(self, request: PluginRequest) -> PluginResult:
         result = PluginResult(self.manifest.plugin_id, self.manifest.version, request.input_sha256)
+        data = request.read_bytes()
         try:
-            with zipfile.ZipFile(request.path) as archive:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
                 total = 0
                 for member in archive.infolist():
                     normalized = member.filename.replace("\\", "/")

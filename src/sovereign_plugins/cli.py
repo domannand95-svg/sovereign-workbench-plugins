@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from .contracts import PluginRequest, canonical_json, hash_file
+from .contracts import PluginRequest, canonical_json
 from .registry import default_registry
 
 
@@ -23,12 +23,14 @@ def main(argv=None) -> int:
         if args.command == "list":
             print(json.dumps([asdict(item) for item in registry.manifests()], sort_keys=True))
             return 0
-        digest = hash_file(args.path, args.max_bytes)
+        # Resolve only the parent so a link in the final component is still refused. The input is
+        # read once; plugins analyse exactly the bytes behind request.input_sha256.
+        request = PluginRequest.from_path(args.path.parent.resolve() / args.path.name, args.max_bytes)
         plugin = registry.get(args.plugin_id)
         if plugin.manifest.accepted_suffixes and args.path.suffix.casefold() not in plugin.manifest.accepted_suffixes:
             raise ValueError("Plugin does not accept this file type")
-        result = plugin.run(PluginRequest(args.path.resolve(), digest))
-        if result.input_sha256 != digest or result.status != "candidate":
+        result = plugin.run(request)
+        if result.input_sha256 != request.input_sha256 or result.status != "candidate":
             raise ValueError("Plugin violated result binding")
         print(canonical_json(result.to_dict()))
         return 0 if not result.errors else 2

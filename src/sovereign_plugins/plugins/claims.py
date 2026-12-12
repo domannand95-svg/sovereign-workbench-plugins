@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from ..contracts import PluginManifest, PluginRequest, PluginResult
+from ..contracts import PluginManifest, PluginRequest, PluginResult, decode_text
 
 
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+\b", re.I)
@@ -15,8 +15,9 @@ class ClaimResearchAnalyzer:
 
     def run(self, request: PluginRequest) -> PluginResult:
         result = PluginResult(self.manifest.plugin_id, self.manifest.version, request.input_sha256)
+        data = request.read_bytes()
         try:
-            text = request.path.read_text(encoding="utf-8", errors="strict")
+            text = decode_text(data)
             for doi in sorted(set(DOI.findall(text))):
                 result.findings.append({"kind": "doi", "value": doi})
             for url in sorted(set(URL.findall(text))):

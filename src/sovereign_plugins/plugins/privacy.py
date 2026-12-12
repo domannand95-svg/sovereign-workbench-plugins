@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 
-from ..contracts import PluginManifest, PluginRequest, PluginResult
+from ..contracts import PluginManifest, PluginRequest, PluginResult, decode_text
 
 
 PATTERNS = {
@@ -17,8 +17,9 @@ class PrivacyDetector:
 
     def run(self, request: PluginRequest) -> PluginResult:
         result = PluginResult(self.manifest.plugin_id, self.manifest.version, request.input_sha256)
+        data = request.read_bytes()
         try:
-            text = request.path.read_text(encoding="utf-8", errors="strict")
+            text = decode_text(data)
             for kind, pattern in PATTERNS.items():
                 count = len(pattern.findall(text))
                 if count:
