@@ -21,7 +21,7 @@ class PrivacyDetector:
         try:
             text = decode_text(data)
             for kind, pattern in PATTERNS.items():
-                count = len(pattern.findall(text))
+                count = sum(1 for _ in pattern.finditer(text))  # count without building a list of matches
                 if count:
                     result.findings.append({"kind": kind, "count": count, "route": "privacy-review"})
         except (OSError, UnicodeDecodeError) as exc:

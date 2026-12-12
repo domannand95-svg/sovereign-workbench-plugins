@@ -107,3 +107,15 @@ def test_privacy_counts_are_unchanged(tmp_path):
     ]
     assert PrivacyDetector().run(_request(path)).findings == expected
     assert all(re.compile(p.pattern) for p in PATTERNS.values())
+
+
+def test_capped_values_are_the_first_of_the_sorted_unique_list(tmp_path):
+    rng = random.Random(11)
+    values = [f"10.{rng.randint(1000, 1099)}/k{rng.randint(0, 400)}" for _ in range(3000)]
+    path = tmp_path / "dups.md"
+    path.write_text(" ".join(values), encoding="utf-8")
+    result = ClaimResearchAnalyzer().run(_request(path, max_findings=50))
+    kept = [f["value"] for f in result.findings if f["kind"] == "doi"]
+    assert kept == sorted(set(DOI.findall(" ".join(values))))[:50]
+    limits = [a for a in result.artifacts if a["kind"] == "finding_limits"][0]
+    assert limits["matches_seen"]["doi"] == 3000 and limits["truncated_kinds"] == ["doi"]
