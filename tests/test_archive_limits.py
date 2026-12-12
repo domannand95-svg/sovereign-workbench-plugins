@@ -120,3 +120,11 @@ def test_member_limit_option_is_clamped():
     assert ArchiveInspector.member_limit({"max_members": 5}) == 5
     assert ArchiveInspector.member_limit({"max_members": 10**9}) == 100_000
     assert ArchiveInspector.member_limit({"max_members": 0}) == 1
+
+
+def test_count_disagreement_with_zipfile_fails_closed(tmp_path, monkeypatch):
+    path = _zip(tmp_path / "ok.zip", ["a.txt", "b.txt"])
+    monkeypatch.setattr(archive_module, "_count_central_directory", lambda data, limit: 1)
+    result = _run(path)
+    assert result.errors == ["RuntimeError"]
+    assert result.findings == []
