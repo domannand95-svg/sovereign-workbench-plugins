@@ -83,16 +83,23 @@ def read_input(path: Path, max_bytes: int = DEFAULT_MAX_BYTES) -> bytes:
         raise ValueError("Input must be a regular non-link file")
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(path, flags)
-    with os.fdopen(fd, "rb") as stream:
+    with os.fdopen(fd, "rb", buffering=0) as stream:
         opened = os.fstat(stream.fileno())
         if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (entry.st_dev, entry.st_ino):
             raise ValueError("Input changed while it was being opened")
         if opened.st_size > max_bytes:
             raise ValueError("Input exceeds configured size limit")
-        data = stream.read(max_bytes + 1)
-    if len(data) > max_bytes:
+        remaining = max_bytes + 1
+        chunks = []
+        while remaining:
+            chunk = stream.read(min(remaining, 1024 * 1024))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+    if remaining == 0:
         raise ValueError("Input exceeds configured size limit")
-    return data
+    return b"".join(chunks)
 
 
 def hash_file(path: Path, max_bytes: int = DEFAULT_MAX_BYTES) -> str:
