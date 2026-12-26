@@ -1,6 +1,7 @@
 """Findings 1, 2 and 4: limits that the operating system enforces around real parsing."""
 import hashlib
 import io
+import os
 import re
 import time
 import zipfile
@@ -166,3 +167,25 @@ def test_large_claims_input_fits_a_fixed_memory_limit(line):
     summary = result.artifacts[0]
     assert summary["counts_complete"] and sum(summary["matches_seen"].values()) == data.count(b"\n")
     assert len(canonical_json(result.to_dict()).encode()) <= MAX_OUTPUT_BYTES
+
+
+@pytest.mark.parametrize("name,threads", [("a.docx", "1"), ("a.PPTX", "1"), ("a.pdf", "8"), ("a.zip", "8")])
+def test_only_office_conversion_runs_its_maths_library_on_one_thread(monkeypatch, name, threads):
+    """Linux counts reserved memory, and OpenBLAS reserves some for every thread."""
+    monkeypatch.setenv("OPENBLAS_NUM_THREADS", "8")
+    monkeypatch.setattr(isolation, "_CHILD", "import os, sys; sys.stdin.buffer.read(); "
+                        "sys.stdout.write(os.environ['OPENBLAS_NUM_THREADS'])")
+    seen, real = [], isolation.run_bounded
+
+    def spy(command, limits, **options):
+        done = real(command, limits, **options)
+        seen.append((done.stdout.decode(), limits))
+        return done
+
+    monkeypatch.setattr(isolation, "run_bounded", spy)
+    with pytest.raises(ValueError):  # the stand-in child does not return a plugin result
+        isolation.run_isolated("document.extract", request(name, b"x"))
+    office = threads == "1"
+    assert seen == [(threads, isolation.OFFICE_LIMITS if office else isolation.DEFAULT_LIMITS)]
+    assert os.environ["OPENBLAS_NUM_THREADS"] == "8"
+    assert (isolation.OFFICE_LIMITS.memory_bytes, isolation.OFFICE_LIMITS.seconds) == (4096 * MIB, 300)

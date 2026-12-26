@@ -7,6 +7,7 @@ sandbox: the child still runs as this user, and it does not restrict network acc
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,9 @@ DEFAULT_LIMITS = Limits(seconds=60, memory_bytes=1024 * MIB, stdout_bytes=MAX_RE
 # Office conversion loads large models, so it needs more of everything.
 OFFICE_LIMITS = Limits(seconds=300, memory_bytes=4096 * MIB, stdout_bytes=MAX_RESULT_BYTES, processes=16)
 OFFICE_SUFFIXES = (".docx", ".pptx")
+# Docling's maths library reserves memory for every thread. Linux counts reserved memory
+# against the limit, so on a machine with many threads the converter could not start.
+OFFICE_ENVIRONMENT = {"OPENBLAS_NUM_THREADS": "1"}
 _FIELDS = {"plugin_id", "plugin_version", "input_sha256", "status", "findings", "artifacts",
            "requested_actions", "errors"}
 
@@ -40,8 +44,10 @@ def run_isolated(plugin_id: str, request: PluginRequest, limits: Limits | None =
     package_root = str(Path(__file__).resolve().parent.parent)
     command = [sys.executable, "-I", "-B", "-c", _CHILD, package_root, call]
     empty = PluginResult(plugin_id, manifest.version, request.input_sha256)
+    office = request.path.suffix.casefold() in OFFICE_SUFFIXES
+    env = {**os.environ, **OFFICE_ENVIRONMENT} if office else None
     try:
-        done = run_bounded(command, limits or limits_for(request.path.suffix), stdin=data)
+        done = run_bounded(command, limits or limits_for(request.path.suffix), env=env, stdin=data)
     except WorkerLimitExceeded as exc:
         return _stopped(empty, "WorkerLimitExceeded", exc.limit)
     if done.returncode:

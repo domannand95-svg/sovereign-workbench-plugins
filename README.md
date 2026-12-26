@@ -51,7 +51,7 @@ CPU time, wall time, process count and output (60 seconds and 1 GiB; Office conv
 seconds and 4 GiB). At a limit the child and anything it started are stopped, and the result is
 marked incomplete with `WorkerLimitExceeded` or `WorkerFailed`. DOCX and PPTX files that declare
 more than 256 MiB of expanded content are refused before conversion. On Linux the memory limit is
-per process. The child is a resource limit, not a sandbox: it does not restrict network access.
+per process. The child is a resource limit, not a sandbox: it does not restrict network access. Office conversion also runs its maths library on one thread, because Linux counts memory that library reserves for each thread.
 
 Machine-readable manifest and result contracts are published under `schemas/`
 for BKI and Sovereign consumers. Schema compatibility never grants authority.
