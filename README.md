@@ -45,6 +45,14 @@ The input is read once: the hash covers exactly the bytes every plugin analyses,
 and the size limit applies to the bytes read. A request built from a path alone is
 re-read and checked against its hash before analysis; a mismatch is refused.
 
+Every plugin run by the CLI, and every PDF, DOCX and PPTX whoever asks for it, is analysed in a
+child process that receives the bytes and not the path. The operating system limits its memory,
+CPU time, wall time, process count and output (60 seconds and 1 GiB; Office conversion gets 300
+seconds and 4 GiB). At a limit the child and anything it started are stopped, and the result is
+marked incomplete with `WorkerLimitExceeded` or `WorkerFailed`. DOCX and PPTX files that declare
+more than 256 MiB of expanded content are refused before conversion. On Linux the memory limit is
+per process. The child is a resource limit, not a sandbox: it does not restrict network access.
+
 Machine-readable manifest and result contracts are published under `schemas/`
 for BKI and Sovereign consumers. Schema compatibility never grants authority.
 

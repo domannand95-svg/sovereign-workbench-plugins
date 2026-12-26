@@ -2,15 +2,37 @@ from __future__ import annotations
 
 import hashlib
 import io
+import zipfile
 from typing import Any
 
+from .. import isolation
 from ..contracts import PluginManifest, PluginRequest, PluginResult
+from .archive import _count_central_directory
 
 MAX_CHARS_DEFAULT = 200_000
 MAX_CHARS_CEILING = 1_000_000
 MAX_PAGES_DEFAULT = 500
 MAX_PAGES_CEILING = 2_000
+MAX_PDF_OBJECTS = 500_000
+MAX_OFFICE_MEMBERS = 10_000
+MAX_EXPANDED_BYTES = 256 * 1024 * 1024
 _DECODE_CHUNK = 64 * 1024
+
+
+class DocumentLimitExceeded(ValueError):
+    """Refusal before conversion or page parsing starts."""
+
+
+def _check_office_archive(data: bytes) -> None:
+    """Refuse a DOCX/PPTX that would expand past the budget, before any converter sees it.
+
+    ``zipfile`` never returns more than a member's declared size (it reports a checksum error
+    instead), so the declared total is an upper bound on what a zipfile-based reader decompresses.
+    """
+    _count_central_directory(data, MAX_OFFICE_MEMBERS, lambda: None)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if sum(member.file_size for member in archive.infolist()) > MAX_EXPANDED_BYTES:
+            raise DocumentLimitExceeded("expanded bytes")
 
 
 def _bounded_text(data: bytes, max_chars: int) -> tuple[str, bool]:
@@ -35,7 +57,11 @@ def _bounded_pdf_text(data: bytes, max_chars: int, max_pages: int) -> tuple[str,
     """
     from pypdf import PdfReader
 
-    pages = PdfReader(io.BytesIO(data)).pages
+    reader = PdfReader(io.BytesIO(data))
+    declared = sum(len(entries) for entries in reader.xref.values()) + len(reader.xref_objStm)
+    if declared > MAX_PDF_OBJECTS:
+        raise DocumentLimitExceeded("objects")
+    pages = reader.pages
     total_pages = len(pages)
     parts: list[str] = []
     length = 0
@@ -64,6 +90,9 @@ class DocumentExtractor:
         return max(1, min(int(options.get("max_pages", MAX_PAGES_DEFAULT)), MAX_PAGES_CEILING))
 
     def run(self, request: PluginRequest) -> PluginResult:
+        """Complex formats are always parsed in a limited child, whoever calls this."""
+        if request.path.suffix.casefold() not in {".txt", ".md", ".html"} and not isolation.inside_worker:
+            return isolation.run_isolated(self.manifest.plugin_id, request)
         result = PluginResult(self.manifest.plugin_id, self.manifest.version, request.input_sha256)
         max_chars = self.char_limit(request.options)
         max_pages = self.page_limit(request.options)
@@ -76,6 +105,7 @@ class DocumentExtractor:
             elif suffix == ".pdf":
                 text, truncated, pages_read = _bounded_pdf_text(data, max_chars, max_pages)
             else:
+                _check_office_archive(data)
                 from docling.datamodel.base_models import DocumentStream
                 from docling.document_converter import DocumentConverter
                 source = DocumentStream(name=request.path.name, stream=io.BytesIO(data))

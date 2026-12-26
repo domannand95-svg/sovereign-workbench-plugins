@@ -6,6 +6,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .contracts import PluginRequest, canonical_json
+from .isolation import run_isolated
 from .registry import default_registry
 
 
@@ -29,7 +30,7 @@ def main(argv=None) -> int:
         plugin = registry.get(args.plugin_id)
         if plugin.manifest.accepted_suffixes and args.path.suffix.casefold() not in plugin.manifest.accepted_suffixes:
             raise ValueError("Plugin does not accept this file type")
-        result = plugin.run(request)
+        result = run_isolated(args.plugin_id, request)
         if result.input_sha256 != request.input_sha256 or result.status != "candidate":
             raise ValueError("Plugin violated result binding")
         print(canonical_json(result.to_dict()))
