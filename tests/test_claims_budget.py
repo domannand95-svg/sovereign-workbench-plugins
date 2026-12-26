@@ -160,6 +160,7 @@ def test_exact_duplicate_cap_is_complete(tmp_path):
 
 
 @pytest.mark.parametrize("kind", ["count", "bytes"])
+@pytest.mark.usefixtures("cli_in_process")
 def test_cli_partial(tmp_path, monkeypatch, capsys, kind):
     req = request(tmp_path, "10.1234/a\nopen question")
     if kind == "count":

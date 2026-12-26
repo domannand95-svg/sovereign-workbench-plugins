@@ -1,12 +1,15 @@
 """Regression tests for scan 5b5d3ea9 finding 2: document limits must bound the work, not only the output."""
 
+import io
 import sys
 import tracemalloc
 import types
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from sovereign_plugins import isolation
 from sovereign_plugins.contracts import PluginRequest
 from sovereign_plugins.plugins.document import DocumentExtractor
 
@@ -157,10 +160,14 @@ def test_office_conversion_is_given_the_page_limit(tmp_path, monkeypatch):
         monkeypatch.setitem(sys.modules, name, module)
 
     path = tmp_path / "deck.docx"
-    path.write_bytes(b"PK fake docx bytes")
+    monkeypatch.setattr(isolation, "inside_worker", True)  # check the converter call in this process
+    office = io.BytesIO()
+    with zipfile.ZipFile(office, "w") as archive:
+        archive.writestr("word/document.xml", "<w/>")
+    path.write_bytes(office.getvalue())
     result = _run(path, max_pages=12, max_chars=25)
     assert result.errors == []
-    assert calls["stream_bytes"] == b"PK fake docx bytes"
+    assert calls["stream_bytes"] == office.getvalue()
     assert calls["kwargs"].get("max_num_pages") == 12
     artifact = result.artifacts[0]
     assert artifact["content"] == ("converted " * 10)[:25]

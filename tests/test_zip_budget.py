@@ -99,6 +99,7 @@ def test_exact_fit_and_ordinary_bytes(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("fits", [0, 1, 2])
+@pytest.mark.usefixtures("cli_in_process")
 def test_first_excess_and_cli(tmp_path, monkeypatch, capsys, fits):
     req = fixture(tmp_path)
     cap = room(req, fits + 1) - 1

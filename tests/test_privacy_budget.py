@@ -128,6 +128,7 @@ def test_stop_at_first_excess(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("budget", ["MAX_MATCHES", "MAX_ANALYSIS_BYTES"])
+@pytest.mark.usefixtures("cli_in_process")
 def test_cli_incomplete(tmp_path, monkeypatch, capsys, budget):
     req = request(tmp_path, "person@example.org")
     monkeypatch.setattr(p, budget, 0, raising=False)

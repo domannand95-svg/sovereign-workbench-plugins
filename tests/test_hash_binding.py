@@ -72,6 +72,7 @@ ORIGINAL_VIEW = {
 
 
 @pytest.mark.parametrize("plugin_id", sorted(CASES))
+@pytest.mark.usefixtures("cli_in_process")
 def test_content_replaced_after_hashing_is_never_analysed(plugin_id, tmp_path, monkeypatch, capsys):
     plugin_cls, suffix, original, replacement = CASES[plugin_id]
     if plugin_id == "archive.inspect":
@@ -89,6 +90,7 @@ def test_content_replaced_after_hashing_is_never_analysed(plugin_id, tmp_path, m
     assert _expected_view(plugin_id, out) == ORIGINAL_VIEW[plugin_id], "analysed bytes the hash never covered"
 
 
+@pytest.mark.usefixtures("cli_in_process")
 def test_symlink_swapped_in_after_hashing_does_not_redirect_reads(tmp_path, monkeypatch, capsys):
     path = tmp_path / "evidence.txt"
     path.write_bytes(b"hashed input\n")
