@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import io
+
 from ..contracts import PluginManifest, PluginRequest, PluginResult
 
 
@@ -8,9 +10,10 @@ class MediaMetadata:
 
     def run(self, request: PluginRequest) -> PluginResult:
         result = PluginResult(self.manifest.plugin_id, self.manifest.version, request.input_sha256)
+        data = request.read_bytes()
         try:
             from PIL import Image, ExifTags
-            with Image.open(request.path) as image:
+            with Image.open(io.BytesIO(data)) as image:
                 result.artifacts.append({"kind": "image_metadata", "format": image.format, "width": image.width, "height": image.height})
                 exif = image.getexif()
                 for key, value in exif.items():
